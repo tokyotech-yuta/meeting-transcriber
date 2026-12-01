@@ -11,6 +11,7 @@ services:
     environment:
       # ollama クライアントは OLLAMA_HOST 環境変数で接続先を切り替える
       - OLLAMA_HOST=http://ollama:11434
+      - TZ=Asia/Tokyo
     volumes:
       - ./data:/app/data
       - ./.rag_cache:/app/.rag_cache
@@ -27,6 +28,7 @@ services:
       - WATCH_DIR=data/inbox
       - WHISPER_MODEL=medium
       - POLL_INTERVAL=5
+      - TZ=Asia/Tokyo
     volumes:
       - ./data:/app/data
       # 共有したい Windows フォルダを監視する場合は下行のように差し替える
@@ -47,6 +49,7 @@ services:
       - OLLAMA_HOST=http://ollama:11434
       - WHISPER_MODEL=medium
       - WATCH_DIR=data/inbox
+      - TZ=Asia/Tokyo
       # LAN公開時に簡易認証を掛ける場合は user:password 形式で設定する
       # - WEBUI_AUTH=team:changeme
     volumes:

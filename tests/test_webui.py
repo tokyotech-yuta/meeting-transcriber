@@ -7,7 +7,7 @@ import gradio as gr
 import pytest
 
 from app.watcher import DONE_DIR_NAME, ERROR_DIR_NAME, STATUS_FILE_NAME
-from app.webui import WebUI, parse_auth, render_watch_status
+from app.webui import WebUI, list_done_files, parse_auth, render_watch_status
 
 
 @pytest.fixture
@@ -188,6 +188,32 @@ def test_render_watch_status_without_status_file(
     assert "処理中または待機中" in markdown
     assert "meeting.mp4" in markdown
     assert "⏳ 待機中" not in markdown
+
+
+def test_list_done_files(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """完了フォルダの議事録・文字起こしがダウンロード対象として列挙される"""
+    inbox = tmp_path / "inbox"
+    done = inbox / DONE_DIR_NAME
+    done.mkdir(parents=True)
+    monkeypatch.setattr("app.webui.WATCH_DIR", inbox)
+
+    (done / "会議A_議事録.md").write_text("# 議事録", encoding="utf-8")
+    (done / "会議A_文字起こし.txt").write_text("全文", encoding="utf-8")
+    (done / "会議A.mp4").write_bytes(b"\x00")  # 元動画は対象外
+
+    files = list_done_files()
+
+    assert len(files) == 2
+    assert any("会議A_議事録.md" in f for f in files)
+    assert any("会議A_文字起こし.txt" in f for f in files)
+    assert not any(f.endswith(".mp4") for f in files)
+
+
+def test_list_done_files_empty(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """完了フォルダが無い場合は空リストを返す"""
+    monkeypatch.setattr("app.webui.WATCH_DIR", tmp_path / "nonexistent")
+
+    assert list_done_files() == []
 
 
 def test_render_watch_status_empty(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

@@ -89,6 +89,21 @@ def _render_current(current: dict[str, Any]) -> str:
     return "### 🔄 処理中\n" + "  \n".join(lines)
 
 
+def list_done_files(limit: int = 10) -> list[str]:
+    """完了フォルダの成果物（議事録・文字起こし）を新しい順に返す（ダウンロード用）"""
+    done_dir = WATCH_DIR / DONE_DIR_NAME
+    if not done_dir.exists():
+        return []
+    files = [p for pattern in ("*_議事録.md", "*_文字起こし.txt") for p in done_dir.glob(pattern)]
+    files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    return [str(p) for p in files[:limit]]
+
+
+def watch_status_view() -> tuple[str, list[str]]:
+    """状況Markdownと完了成果物一覧を返す（状況表示の一括更新用）"""
+    return render_watch_status(), list_done_files()
+
+
 def render_watch_status() -> str:
     """フォルダ監視の処理状況をMarkdownで返す（Web UIの状況表示用）"""
     if not WATCH_DIR.exists():
@@ -257,6 +272,11 @@ def build_app(ui: WebUI) -> Any:
 
         with gr.Accordion("📊 フォルダ投入分の処理状況", open=True):
             watch_status = gr.Markdown(render_watch_status())
+            done_files = gr.Files(
+                label="完了フォルダの成果物（クリックでダウンロード）",
+                value=list_done_files(),
+                interactive=False,
+            )
             refresh = gr.Button("状況を更新")
 
         submit.click(
@@ -264,14 +284,14 @@ def build_app(ui: WebUI) -> Any:
             inputs=[file_input, title_input, context_input],
             outputs=[minutes_preview, status, downloads],
         )
-        refresh.click(render_watch_status, outputs=[watch_status])
-        demo.load(render_watch_status, outputs=[watch_status])
+        refresh.click(watch_status_view, outputs=[watch_status, done_files])
+        demo.load(watch_status_view, outputs=[watch_status, done_files])
 
         # gr.Timerがある版では10秒ごとに自動更新する
         timer_cls = getattr(gr, "Timer", None)
         if timer_cls is not None:
             timer = timer_cls(10)
-            timer.tick(render_watch_status, outputs=[watch_status])
+            timer.tick(watch_status_view, outputs=[watch_status, done_files])
     return demo
 
 
